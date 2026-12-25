@@ -107,8 +107,8 @@
     // its own; routing indices through one function is kept because
     // it is the right shape, not because it is required.
     位置(路, 行, 列) { <~ (行 - 1) * 路 + 列 }
-    行番(路, 点) { <~ (点 - 1) / 路 + 1 }
-    列番(路, 点) { <~ 点 - ((点 - 1) / 路) * 路 }
+    行番(路, 点) { <~ (点 - 1) /! 路 + 1 }
+    列番(路, 点) { <~ 点 - ((点 - 1) /! 路) * 路 }
 
     取得(局面, 路, 行, 列) { <~ 局面[位置(路, 行, 列)] }
 
@@ -120,7 +120,7 @@
     // 点に直交する隣。盤の外は落とす。
     // EN: Orthogonal neighbours of a point, edges clipped.
     隣(路, 点) {
-        行 = (点 - 1) / 路 + 1
+        行 = (点 - 1) /! 路 + 1
         列 = 点 - (行 - 1) * 路
         隣接 = []
         ? 行 > 1 { 隣接 = 隣接 $+ (点 - 路) }
