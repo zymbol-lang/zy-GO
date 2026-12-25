@@ -129,13 +129,9 @@
 // ── 計器 ──────────────────────────────────────────────────────
 // EN: instrumentation
 
-// マイクロ秒であってナノ秒ではない。ナノ秒の紀元は約 1.7e18 で、
-// 整数の範囲 ±(2^53 − 1) ≈ 9.007e15 を超える。マイクロ秒なら
-// 約 1.7e15 で収まり、測るべき往復より遥かに細かい。
+// マイクロ秒で数える。測るべきシェルの往復より遥かに細かい。
 //
-// EN: microseconds, not nanoseconds. An epoch in nanoseconds is ~1.7e18,
-// past the integer range; in microseconds it is ~1.7e15, which fits and is
-// still far finer than the shell round-trip being measured.
+// EN: in microseconds, far finer than the shell round-trip being measured.
 時刻() {
     刻 = <\ "date +%s%6N" \>
     <~ #|刻|
