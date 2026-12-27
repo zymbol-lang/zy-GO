@@ -233,6 +233,36 @@ Nothing is written to disk and nothing needs a shell, so this is the mode that
 runs in the browser — unlike `棋戦.zy`, which is an instrument: it needs a clock
 from `BashExec` and writes its records to `棋譜/`.
 
+### Two machines, one game — 通信対局
+
+Two copies of zy-GO play each other over the network. One waits, the other joins,
+and either seat may hold the AI or a person:
+
+```bash
+zymbol run net.zy host --name MSI
+zymbol run net.zy join 192.168.1.20 --name Raspberry
+```
+
+| Option | What it does |
+|--------|--------------|
+| `--seat ai\|human` | who plays at this end; the AI when not said |
+| `--level 1\|2\|3` · `--engine 1\|2\|3` | level and engine version of this end |
+| `--board` · `--komi` · `--colour black\|white` · `--port` | the host only: the game, its own colour and the port (8088) |
+| `--pause MS` | wait before each AI move: 500 on screen, 0 as text |
+| `--text` | one line per move instead of the screen |
+| `--record FILE` | save the record |
+| `--lang ja\|ko\|zh\|en\|es` · `--theme` · `--name` | language, stones and name |
+
+No stones travel, only moves. Each end lays its own board with its own rules,
+checks what it is sent, and at the end the two compare ("the two boards match").
+A lost answer is asked for again; after a minute with nobody at the other end, it
+says so and leaves.
+
+It needs Zymbol v0.0.13 (`std/web`). It is not encrypted: it is for a home network.
+Two players and no more; a third is told the seats are taken. A browser cannot
+listen, so this mode is not in the playground. The host needs its port open; the
+guest has nothing to open.
+
 ### The record — 棋譜
 
 Press `k` on the final screen, after the result, and the game is printed as a
@@ -482,6 +512,9 @@ zy-GO/
 ├── 围棋.zy              entry point, Mandarin          │ preselected
 ├── go.zy                entry point, language menu     ┘ language
 ├── 観戦.zy              entry point, spectating — the engine plays both sides
+├── net.zy · 通信.zy     entry points, two machines — net.zy in English, 通信.zy in Japanese
+├── 通信対局.zy          the game between two machines — arguments, loop, report
+├── 通信/                約束 · 席主 · 客 — what crosses the network, the host, the guest
 ├── 対局.zy              match controller — turn loop, history, undo
 ├── 棋戦.zy              AI vs AI, instrumented — see BENCHMARK.md
 ├── 対戦.zy              version against version — the ladder, see BENCHMARK.md

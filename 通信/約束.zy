@@ -1,0 +1,169 @@
+// ============================================================
+// 通信/約束.zy — 二台が守る約束
+//
+// 石は線の上を通らない。通るのは「何手目に、どの点へ」だけで、
+// 盤はそれぞれの側が自分の 核/ で並べる。相手の盤を信じる必要は
+// 無く、合わない手はその場で分かる。
+//
+//   点  1..路×路 着手    0 パス    -1 投了
+//
+//   POST /join  {protocol, name, engine}
+//                      → {protocol, name, engine, colour, board, komi}
+//   GET  /moves?after=N       → {moves: [[点, ms], …], resigned}
+//   POST /move  {number, point, ms}     → {ok}
+//   POST /end   {moves, board}          → {moves, board}
+//
+// engine は思考の版の番号で、0 なら人が打つ。colour は客の色。
+// resigned は投げた側の色で、0 なら誰も投げていない。
+//
+// 鍵は客が作り、X-Key に載せて毎回送る。最初に /join した鍵だけが
+// 席に着く。断る答えは 4xx と {error} である。同じ頼みを二度送っても
+// 結果は変わらない。答えが途中で失われたら、もう一度訊けばよい。
+//
+// 線の上の名は英語である。棋譜と同じ機械の形で、表示の言語が何で
+// あっても変わらない。
+//
+// EN: 通信/約束.zy — what the two ends agree on
+//
+// No stones travel. Only "which move, at which point" does, and each
+// end lays its own board with its own 核/. Neither has to trust the
+// other's board, and a move that does not fit is seen at once.
+//
+//   point  1..N×N a stone    0 pass    -1 resignation
+//
+// The guest makes the key and sends it every time in X-Key; the first
+// key that joins takes the seat. A refusal is a 4xx with {error}.
+// Asking the same thing twice changes nothing, so an answer lost on
+// the way is asked for again.
+//
+// engine is the version of 核/思考 that plays there, 0 for a person.
+// colour is the guest's. resigned is the side that gave up, or 0.
+//
+// The names on the wire are English: like the kifu, one machine form
+// whatever the display language is.
+//
+// ここは網に触れない。だから四つの engine のどれでも検められる。
+// EN: Nothing here touches the network, so every engine can test it.
+// ============================================================
+
+# .通信_約束 {
+
+    <# ../核/盤 => 盤
+    <# ../核/規則 => 規則
+    <# ../標準/端末 => 端末
+    <# std/json => 織
+
+    #> {
+        版
+        可
+        点_パス
+        点_投了
+        整数か
+        読む
+        書く
+        手か
+        名を清める
+        版を読む
+        打つ
+        盤字
+    }
+
+    版      := 1
+    可      := 0
+    点_パス := 0
+    点_投了 := -1
+
+    整数か(値) { <~ (値#?)[1] == "###" }
+
+    書く(値) { <~ 織::encode(値) }
+
+    // 届いた本文を辞書にする。辞書でなければ、または望む鍵が一つ
+    // でも欠けていれば ##_ を返す。訊く側は一度だけ確かめればよい。
+    //
+    // EN: The body that came, as a dictionary; ##_ when it is not one or
+    // when a wanted key is missing. The caller has one thing to check.
+    読む(本文, 鍵一覧) {
+        値 = 織::decode(本文)
+        ? (値#?)[1] <> "##(" { <~ ##_ }
+        !? {
+            @ 鍵 : 鍵一覧 {
+                ? !(値$? 鍵) { <~ ##_ }
+            }
+        } :! { <~ ##_ }
+        <~ 値
+    }
+
+    // 線の向こうから来た手は、型から疑う。
+    // EN: A move from the other end is doubted from its type up.
+    手か(路, 点, 毫) {
+        ? !整数か(点) || !整数か(毫) { <~ #0 }
+        <~ 点 >= 点_投了 && 点 <= 路 * 路 && 毫 >= 0
+    }
+
+    // 相手の名は端末に描かれる。制御文字を通せば、相手がこちらの
+    // 画面を動かせてしまう。
+    //
+    // EN: The other player's name is drawn on this terminal. Let control
+    // characters through and the other end can drive this screen.
+    名を清める(名) {
+        ? (名#?)[1] <> "##\"" { <~ "?" }
+        清 = ""
+        数 = 0
+        @ 字 : 名 {
+            符 = #|字|
+            隠 = 符 < 32 || (符 >= 127 && 符 < 160) || (符 >= 8203 && 符 <= 8207) || (符 >= 8232 && 符 <= 8238) || (符 >= 8294 && 符 <= 8297)
+            ? !隠 && 数 < 64 {
+                清 = "{清}{字}"
+                数 = 数 + 1
+            }
+        }
+        <~ 端末::切詰(清, 14)
+    }
+
+    // 相手の思考の版。知らない形なら 0 とみなす。飾りであって、
+    // 対局には効かない。
+    //
+    // EN: The other end's engine version, 0 when it makes no sense. It is
+    // shown and recorded; the game does not depend on it.
+    版を読む(値) {
+        ? 整数か(値) {
+            ? 値 >= 0 && 値 < 1000 { <~ 値 }
+        }
+        <~ 0
+    }
+
+    // 一手を盤と状況に載せる。可 なら載せ終わっており、そうでなければ
+    // 核/規則 の理由で、何も変わっていない。投了は盤を動かさない。
+    //
+    // EN: Lay one move on the board and the state. 可 means it is done;
+    // anything else is 核/規則's reason, and nothing changed. A
+    // resignation does not move the board.
+    打つ(局面<~, 状況<~, 路, 点, 取<~) {
+        色 = 状況[1]
+        取 = 0
+        コ = 0
+        パス数 = 状況[7] + 1
+        ? 点 > 0 {
+            判 = 規則::判定(局面, 路, 点, 色, 状況[6])
+            ? 判 <> 0 { <~ 判 }
+            盤::着手(局面<~, 路, 点, 色, 取<~, コ<~)
+            パス数 = 0
+        }
+        枠 = ##!(色 + 2)
+        状況[枠]$~ (状況[枠] + 取)
+        状況[1]$~ 盤::敵(色)
+        状況[2]$~ (状況[2] + 1)
+        状況[5]$~ 点
+        状況[6]$~ コ
+        状況[7]$~ パス数
+        <~ 可
+    }
+
+    // 盤を一つの文字列に。終局で二つの盤が同じかを比べるため。
+    // EN: The board as one text, to compare the two ends at the end.
+    盤字(局面) {
+        字 = ""
+        @ 値 : 局面 { 字 = "{字}{値}" }
+        <~ 字
+    }
+}

@@ -1,10 +1,10 @@
 囲碁 — i18n verification
-keys: 60   locales: 5
-  [ja] 日本語        60/60  OK
-  [ko] 한국어        60/60  OK
-  [zh] 中文          60/60  OK
-  [en] English       60/60  OK
-  [es] Español       60/60  OK
+keys: 79   locales: 5
+  [ja] 日本語        79/79  OK
+  [ko] 한국어        79/79  OK
+  [zh] 中文          79/79  OK
+  [en] English       79/79  OK
+  [es] Español       79/79  OK
 composed messages
   [ja] 九路盤 · 十九路盤
   [ko] 9줄 바둑판 · 19줄 바둑판

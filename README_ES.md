@@ -232,6 +232,36 @@ No se escribe nada en disco ni hace falta intérprete de órdenes, así que este
 el modo que corre en el navegador — al contrario que `棋戦.zy`, que es un
 instrumento: necesita un reloj de `BashExec` y escribe sus registros en `棋譜/`.
 
+### Dos máquinas, una partida — 通信対局
+
+Dos zy-GO juegan entre sí por la red. Uno espera y el otro se conecta, y en cada
+asiento puede estar la IA o una persona:
+
+```bash
+zymbol run net.zy host --name MSI
+zymbol run net.zy join 192.168.1.20 --name Raspberry
+```
+
+| Opción | Qué hace |
+|--------|----------|
+| `--seat ai\|human` | quién juega en este lado; la IA si no se dice |
+| `--level 1\|2\|3` · `--engine 1\|2\|3` | nivel y versión del motor de este lado |
+| `--board` · `--komi` · `--colour black\|white` · `--port` | sólo quien espera: la partida, el color propio y el puerto (8088) |
+| `--pause MS` | espera antes de cada jugada de la IA: 500 en pantalla, 0 en texto |
+| `--text` | una línea por jugada en vez de la pantalla |
+| `--record ARCHIVO` | guarda el registro |
+| `--lang ja\|ko\|zh\|en\|es` · `--theme` · `--name` | idioma, fichas y nombre |
+
+Por la red no viajan piedras: viajan jugadas. Cada lado monta su tablero con sus
+propias reglas, comprueba lo que le llega y al terminar los dos comparan el
+resultado («los tableros coinciden»). Si se pierde una respuesta se vuelve a
+preguntar; tras un minuto sin nadie al otro lado, se dice y se sale.
+
+Requiere Zymbol v0.0.13 (`std/web`). No va cifrado: es para la red de casa. Entran
+dos jugadores y sólo dos; el tercero recibe un «ya hay dos jugadores». El navegador
+no puede escuchar, así que este modo no está en el playground. Quien espera tiene que
+tener el puerto abierto; quien se conecta no tiene que abrir nada.
+
 ### El registro — 棋譜
 
 Pulsa `k` en la pantalla final, después del resultado, y la partida se imprime
@@ -477,6 +507,9 @@ zy-GO/
 ├── 围棋.zy              punto de entrada, mandarín     │ con el idioma
 ├── go.zy                punto de entrada, menú         ┘ preseleccionado
 ├── 観戦.zy              punto de entrada, observar — el motor juega los dos lados
+├── net.zy · 通信.zy     punto de entrada, dos máquinas — net.zy en inglés, 通信.zy en japonés
+├── 通信対局.zy          partida entre dos máquinas — argumentos, bucle, informe final
+├── 通信/                約束 · 席主 · 客 — lo que viaja por la red, quien espera, quien se conecta
 ├── 対局.zy              controlador de partida — turnos, historial, deshacer
 ├── 棋戦.zy              IA contra IA, instrumentado — ver BENCHMARK.md
 ├── 対戦.zy              versión contra versión — la escalera, ver BENCHMARK.md

@@ -1,3 +1,5 @@
+# net.zy, 通信.zy and 試験/通信対局試験.py are not listed: a package is what the
+# playground opens, and a browser cannot listen for the other player (std/web).
 [package]
 name = "GO"
 version = "0.1.0"

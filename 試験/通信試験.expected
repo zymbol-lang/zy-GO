@@ -1,0 +1,35 @@
+囲碁 — two machines, one game
+a move off the wire
+  ok    a stone
+  ok    a pass
+  ok    a resignation
+  ok    off the board
+  ok    below a resignation
+  ok    a point in text
+  ok    half a point
+  ok    a null
+  ok    a negative time
+  ok    a key is missing
+  ok    a list
+  ok    not JSON
+  ok    nothing
+a name off the wire
+  ok    a plain name
+  ok    any script
+  ok    no control characters
+  ok    not a text
+  ok    engine as a number
+  ok    engine as anything
+the same moves, the same board
+  ok    the board
+  ok    the stones taken
+  ok    white's captures
+  ok    the move count
+  ok    black to move
+a refused move changes nothing
+  ok    occupied
+  ok    suicide
+  ok    same board
+  ok    same side to move
+  ok    two passes end it
+PASS — the two ends agree

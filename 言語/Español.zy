@@ -86,6 +86,26 @@
 
             "端末.狭い"       => "la terminal es demasiado pequeña"
 
+            "通信.用法"       => "uso"
+            "通信.待機"       => "esperando al otro jugador"
+            "通信.相手側"     => "en la otra máquina"
+            "通信.この機の番地" => "dirección de esta máquina"
+            "通信.相手番"     => "juega el otro lado"
+            "通信.相手パス"   => "el otro lado ha pasado"
+            "通信.届かない"   => "nadie contesta en esa dirección"
+            "通信.切断"       => "se perdió la conexión"
+            "通信.満席"       => "ya hay dos jugadores"
+            "通信.版違い"     => "el otro lado habla otro protocolo"
+            "通信.不正手"     => "una jugada en la que los dos tableros no coinciden"
+            "通信.聞けない"   => "no se puede escuchar en ese puerto"
+            "通信.一致"       => "los tableros coinciden"
+            "通信.不一致"     => "los tableros difieren"
+            "通信.未照合"     => "no se pudieron comparar los tableros"
+            "通信.画面要"     => "una persona necesita la pantalla para jugar"
+            "通信.一手平均"   => "por jugada"
+            "通信.人"         => "persona"
+            "通信.操作"       => "t tema  q abandona"
+
             _                  => 鍵
         }
     }

@@ -57,7 +57,19 @@
     <# ./表示/描画 => 描
     <# ./言語/取次 => 言
 
-    #> { 開始, 観戦開始 }
+    // 後ろの四つは 通信対局.zy のため。思考の版の選び方と棋譜の
+    // 形は、網越しの対局でも同じ一つである。
+    //
+    // EN: The last four are for 通信対局.zy: how an engine version is
+    // chosen and what a record looks like are one thing, network or not.
+    #> {
+        開始
+        観戦開始
+        _版着手選択 => 版着手選択
+        _棋譜頭     => 棋譜頭
+        _棋譜手     => 棋譜手
+        _棋譜尾     => 棋譜尾
+    }
 
     // 対局を始める。人は 手番 で選んだ色を持つ。
     // EN: Start a game; the human takes the side chosen under 手番.
@@ -381,7 +393,13 @@
     // add a line here — it used to be a chain of branches, and the day
     // v3 arrived this function alone went on saying v2. That is what
     // listing something countable instead of counting it costs.
-    _版名(版) { <~ "v{版}" }
+    //
+    // 0 は人の席の印。網越しの一局では、どちらの色にも人が着ける。
+    // EN: 0 marks a person's seat: over the network either side may be one.
+    _版名(版) {
+        ? 版 == 0 { <~ "human" }
+        <~ "v{版}"
+    }
 
     // ---- 棋譜 -----------------------------------------------
     // 一手ずつの記録。打ち手が終局のあとで k を押したときだけ返す。

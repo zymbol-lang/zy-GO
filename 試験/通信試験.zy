@@ -1,0 +1,124 @@
+// ============================================================
+// 試験/通信試験.zy — 二台の約束の試験
+//
+// 線の向こうから来るものは、型から疑う。ここで検めるのは、疑う側の
+// 関数 (通信/約束.zy) と、二つの端が同じ手順から同じ盤に着くこと
+// である。網には触れないので、どの engine でも走る。二つの本物の
+// 端を網でつなぐ試験は 試験/通信対局試験.py にある。
+//
+//   zymbol run 試験/通信試験.zy
+//
+// EN: 試験/通信試験.zy — what the two ends agree on
+//
+// Whatever comes from the other end is doubted from its type up. This
+// checks the functions that doubt (通信/約束.zy), and that two ends
+// reach the same board from the same moves. It does not touch the
+// network, so every engine runs it. Two real ends joined by a network
+// are 試験/通信対局試験.py.
+// ============================================================
+
+<# ../通信/約束 => 約
+<# ../核/盤 => 盤
+<# ../核/規則 => 規則
+<# ./図 => 図
+
+路 := 9
+
+確認(名, 実際, 期待, 失敗<~) {
+    ? 実際 == 期待 {
+        >> "  ok    " 名 ¶
+    } _ {
+        >> "  FAIL  " 名 "   expected " 期待 ", got " 実際 ¶
+        失敗 = 失敗 + 1
+    }
+}
+
+// 届いた一手を、線を通ったとおりに読む。
+// EN: Read one move the way it came down the line.
+手読み(本文) {
+    値 = 約::読む(本文, ["number", "point", "ms"])
+    ? 値 == ##_ { <~ "body" }
+    ? 約::整数か(値.number) && 約::手か(路, 値.point, 値.ms) { <~ "ok" }
+    <~ "move"
+}
+
+失敗 = 0
+>> "囲碁 — two machines, one game" ¶
+>> "" ¶
+
+>> "a move off the wire" ¶
+確認("a stone",               手読み("\{\"number\": 1, \"point\": 81, \"ms\": 3\}"), "ok", 失敗<~)
+確認("a pass",                手読み("\{\"number\": 1, \"point\": 0, \"ms\": 0\}"), "ok", 失敗<~)
+確認("a resignation",         手読み("\{\"number\": 0, \"point\": -1, \"ms\": 0\}"), "ok", 失敗<~)
+確認("off the board",         手読み("\{\"number\": 1, \"point\": 82, \"ms\": 0\}"), "move", 失敗<~)
+確認("below a resignation",   手読み("\{\"number\": 1, \"point\": -2, \"ms\": 0\}"), "move", 失敗<~)
+確認("a point in text",       手読み("\{\"number\": 1, \"point\": \"5\", \"ms\": 0\}"), "move", 失敗<~)
+確認("half a point",          手読み("\{\"number\": 1, \"point\": 1.5, \"ms\": 0\}"), "move", 失敗<~)
+確認("a null",                手読み("\{\"number\": null, \"point\": 1, \"ms\": 0\}"), "move", 失敗<~)
+確認("a negative time",       手読み("\{\"number\": 1, \"point\": 1, \"ms\": -1\}"), "move", 失敗<~)
+確認("a key is missing",      手読み("\{\"number\": 1\}"), "body", 失敗<~)
+確認("a list",                手読み("[1, 2, 3]"), "body", 失敗<~)
+確認("not JSON",              手読み("[1,"), "body", 失敗<~)
+確認("nothing",               手読み(""), "body", 失敗<~)
+>> "" ¶
+
+>> "a name off the wire" ¶
+確認("a plain name",          約::名を清める("Raspberry"), "Raspberry", 失敗<~)
+確認("any script",            約::名を清める("囲碁 ñ"), "囲碁 ñ", 失敗<~)
+確認("no control characters", 約::名を清める("a	b
+c"), "abc", 失敗<~)
+確認("not a text",            約::名を清める(7), "?", 失敗<~)
+確認("engine as a number",    約::版を読む(3), 3, 失敗<~)
+確認("engine as anything",    約::版を読む("x"), 0, 失敗<~)
+>> "" ¶
+
+// B2 の黒を白が取る。二つの端は同じ手順から同じ盤に着く。
+// EN: White takes the black stone on B2; both ends get there alike.
+>> "the same moves, the same board" ¶
+点列 = [11, 10, 0, 12, 0, 20, 0, 2]
+局面 = 盤::新規(路)
+状況 = [1, 0, 0, 0, 0, 0, 0]
+取計 = 0
+@ 点 : 点列 {
+    取 = 0
+    符 = 約::打つ(局面<~, 状況<~, 路, 点, 取<~)
+    ? 符 <> 約.可 { 失敗 = 失敗 + 1 }
+    取計 = 取計 + 取
+}
+期待 = 図::読図([
+    ".O.......",
+    "O.O......",
+    ".O.......",
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+    "........."
+])
+確認("the board",             約::盤字(局面), 約::盤字(期待), 失敗<~)
+確認("the stones taken",      取計, 1, 失敗<~)
+確認("white's captures",      状況[4], 1, 失敗<~)
+確認("the move count",        状況[2], 8, 失敗<~)
+確認("black to move",         状況[1], 1, 失敗<~)
+>> "" ¶
+
+>> "a refused move changes nothing" ¶
+前盤 = 約::盤字(局面)
+取 = 0
+確認("occupied",              約::打つ(局面<~, 状況<~, 路, 10, 取<~), 規則.禁_占有, 失敗<~)
+確認("suicide",               約::打つ(局面<~, 状況<~, 路, 11, 取<~), 規則.禁_自殺, 失敗<~)
+確認("same board",            約::盤字(局面), 前盤, 失敗<~)
+確認("same side to move",     状況[1], 1, 失敗<~)
+約::打つ(局面<~, 状況<~, 路, 0, 取<~)
+約::打つ(局面<~, 状況<~, 路, 0, 取<~)
+確認("two passes end it",     規則::終局(状況[7]), #1, 失敗<~)
+
+// ------------------------------------------------------------
+>> "" ¶
+? 失敗 == 0 {
+    >> "PASS — the two ends agree" ¶
+} _ {
+    >> "FAIL — " 失敗 " case(s) failed" ¶
+    <~ 1
+}

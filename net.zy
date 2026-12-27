@@ -1,0 +1,14 @@
+// ============================================================
+// net.zy — 入口、二台で打つ、英語
+//
+//   zymbol run net.zy host
+//   zymbol run net.zy join 192.168.1.20
+//
+// EN: net.zy — entry point: two machines, one game — in English,
+// for terminals where typing CJK is inconvenient
+// ============================================================
+
+<# ./通信対局 => 通信対局
+
+>< 引数
+<~ 通信対局::開始("en", 引数)

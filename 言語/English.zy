@@ -84,6 +84,26 @@
 
             "端末.狭い"       => "terminal too small"
 
+            "通信.用法"       => "usage"
+            "通信.待機"       => "waiting for the other player"
+            "通信.相手側"     => "on the other machine"
+            "通信.この機の番地" => "this machine's address"
+            "通信.相手番"     => "the other side to play"
+            "通信.相手パス"   => "the other side passed"
+            "通信.届かない"   => "nobody answers at that address"
+            "通信.切断"       => "the connection was lost"
+            "通信.満席"       => "there are already two players"
+            "通信.版違い"     => "the other side speaks another protocol"
+            "通信.不正手"     => "a move the two boards do not agree on"
+            "通信.聞けない"   => "cannot listen on that port"
+            "通信.一致"       => "the two boards match"
+            "通信.不一致"     => "the two boards differ"
+            "通信.未照合"     => "the boards could not be compared"
+            "通信.画面要"     => "a person needs the screen to play"
+            "通信.一手平均"   => "per move"
+            "通信.人"         => "person"
+            "通信.操作"       => "t theme  q resign"
+
             _                  => 鍵
         }
     }

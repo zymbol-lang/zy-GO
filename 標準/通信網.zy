@@ -1,0 +1,32 @@
+// ============================================================
+// 標準/通信網.zy — std/web と std/net の日本語層
+//
+// 通信/席主.zy が聞く側、通信/客.zy が訊く側である。どちらも
+// 標準ライブラリの名を直に呼ばず、ここの名を通す。
+//
+// 遊び場の browser は聞くことができず、std/web の import を断る。
+// だからこの層を読むのは net.zy と 通信.zy から始まる道だけで、
+// 対局.zy の道からは決して届かない。
+//
+// EN: 標準/通信網.zy — Japanese layer over std/web and std/net.
+// 通信/席主.zy listens and 通信/客.zy asks; both go through these
+// names instead of calling the standard library by its own.
+//
+// A browser cannot listen and refuses to import std/web, so only the
+// road that starts at net.zy and 通信.zy reads this layer. It is never
+// reachable from 対局.zy, which the playground runs.
+// ============================================================
+
+# .標準_通信網 {
+
+    #> {
+        網::listen     => 開く
+        網::next       => 次
+        網::reply_json => 答える
+        網::close      => 閉じる
+        線::request    => 訊く
+    }
+
+    <# std/web => 網
+    <# std/net => 線
+}

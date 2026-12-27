@@ -1,0 +1,91 @@
+// ============================================================
+// 通信/客.zy — 訪ねる側
+//
+// 客は何も聞かず、ただ訊く。だから席主の側に一つ口が開いていれば
+// 足り、客の router にも壁にも手を入れずに済む。
+//
+// 線が切れることはある。答えが無ければ、同じことをもう一度訊く。
+// 約束がそれを許すように作ってある。諦めるのは 粘る ms のあとで
+// ある。
+//
+// EN: 通信/客.zy — the end that calls
+//
+// The guest never listens, it only asks: one open port at the host is
+// enough, and nothing has to change in the guest's router or firewall.
+//
+// Lines drop. When nobody answers, the same question is asked again —
+// the protocol is written so that it may be. It gives up after 粘る ms.
+// ============================================================
+
+# .通信_客 {
+
+    <# ./約束 => 約
+    <# ../標準/通信網 => 網
+    <# ../標準/乱数 => 乱
+    <# std/time => 時
+
+    #> {
+        訪ねる
+        送る
+        聞く
+        照合
+    }
+
+    粘る := 60000       // 答えを待つ長さ (ms) / how long to go on asking
+    一度 := 20          // 一度の頼みの長さ (秒) / one request, in seconds
+
+    住所 = ""
+    鍵 = ""
+
+    // 答えは #(符, 値)。符 200 なら 値 は辞書、4xx なら 値 は断りの
+    // 訳、0 なら誰も答えなかった。
+    //
+    // EN: The answer is #(符, 値): with 200, 値 is the dictionary; with a
+    // 4xx, the reason; with 0, nobody answered.
+    _頼む(方, 道, 本文, 望み, 限) {
+        始 = 時::now()
+        頭 = [("Content-Type", "application/json"), ("X-Key", 鍵)]
+        @ {
+            答 = 網::訊く(方, "{住所}{道}", 頭, 本文, 一度)
+            ? !(答$!) {
+                文 = 答.body
+                ? 文$! { 文 = "" }
+                ? 答.status == 200 {
+                    値 = 約::読む(文, 望み)
+                    ? 値 == ##_ { <~ #(符: 502, 値: "body") }
+                    <~ #(符: 200, 値: 値)
+                }
+                // 503 は席主の口が混んでいるだけ。もう一度訊く。
+                // EN: 503 is a busy port, not a refusal: ask again.
+                ? 答.status <> 503 {
+                    値 = 約::読む(文, ["error"])
+                    訳 = "?"
+                    ? 値 <> ##_ { 訳 = 約::名を清める(値.error) }
+                    <~ #(符: 答.status, 値: 訳)
+                }
+            }
+            ? 時::now() - 始 >= 限 { <~ #(符: 0, 値: "") }
+            @~ 500
+        }
+    }
+
+    訪ねる(行先, 名, 版, 限) {
+        住所 = "http://{行先}"
+        鍵 = ""
+        @ 4 {
+            数 = 乱::整数(100000000, 999999999)
+            鍵 = "{鍵}{数}"
+        }
+        <~ _頼む("POST", "/join", 約::書く(#(protocol: 約.版, name: 名, engine: 版)), ["protocol", "name", "engine", "colour", "board", "komi"], 限)
+    }
+
+    送る(番, 点, 毫) {
+        <~ _頼む("POST", "/move", 約::書く(#(number: 番, point: 点, ms: 毫)), ["ok"], 粘る)
+    }
+
+    聞く(後) { <~ _頼む("GET", "/moves?after={後}", "", ["moves", "resigned"], 粘る) }
+
+    照合(手数, 盤字) {
+        <~ _頼む("POST", "/end", 約::書く(#(moves: 手数, board: 盤字)), ["moves", "board"], 10000)
+    }
+}

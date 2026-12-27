@@ -1,0 +1,171 @@
+// ============================================================
+// 通信/席主.zy — 待つ側
+//
+// 席主は聞き、客が訊く。席は一つきりで、最初に来た鍵が着く。
+// 客が「次の手は」と訊いてまだ無ければ、その頼みは答えずに
+// 持っておき、手ができた時に答える。だから客は、何度も訊き直さず
+// に、打たれた瞬間に知る。
+//
+// 盤のことは何も知らない。届いた手は「手」という報せで采配に渡し、
+// 采配が 認める か 断る を言う。
+//
+// EN: 通信/席主.zy — the end that waits
+//
+// The host listens and the guest asks. There is one seat, and the first
+// key to come takes it. When the guest asks for the next move and there
+// is none yet, the request is kept unanswered until there is one: the
+// guest learns of a move the moment it is played, without asking over
+// and over.
+//
+// It knows nothing about the board. A move that arrives is handed to
+// the match controller as a 手 event, which says 認める or 断る.
+// ============================================================
+
+# .通信_席主 {
+
+    <# ./約束 => 約
+    <# ../標準/通信網 => 網
+    <# std/time => 時
+
+    #> {
+        開く
+        閉じる
+        受付
+        知らせる
+        認める
+        断る
+        照合に答える
+        沈黙
+    }
+
+    名札 := "zy-go"
+    保つ := 1000        // 頼みを持っておく長さ (ms) / how long a request is kept
+
+    席札 = #(protocol: 1, name: "", engine: 0, colour: 2, board: 9, komi: 6.5)
+    席鍵 = ""
+    保留 = ##_
+    保留後 = 0
+    保留時 = 0
+    聞時 = 0
+
+    // 聞き始める。返るのは口の番号、または緩い ##Network。
+    // EN: Start listening. Gives the port, or a soft ##Network.
+    開く(番地, 口, 札) {
+        席札 = 札
+        席鍵 = ""
+        保留 = ##_
+        聞時 = 時::now()
+        <~ 網::開く(名札, 番地, 口)
+    }
+
+    閉じる() { 網::閉じる(名札) }
+
+    // 席に着いた客から最後に何か聞いてからの長さ (ms)。
+    // EN: How long since anything was heard from the seated guest (ms).
+    沈黙() { <~ 時::now() - 聞時 }
+
+    _答(頼, 値) { 網::答える(名札, 頼, 200, 約::書く(値)) }
+    認める(頼) { _答(頼, #(ok: 1)) }
+    照合に答える(頼, 値) { _答(頼, 値) }
+    断る(頼, 符, 訳) { 網::答える(名札, 頼, 符, 約::書く(#(error: 訳))) }
+
+    _手順答(頼, 手順, 後, 投) {
+        新 = []
+        総 = 手順$#
+        ? 後 < 総 { 新 = 手順$[(後 + 1)..総] }
+        _答(頼, #(moves: 新, resigned: 投))
+    }
+
+    // 持っている頼みに答える時が来ていれば答える。
+    // EN: Answer the kept request, if its time has come.
+    知らせる(手順, 投) {
+        ? 保留 == ##_ { <~ #0 }
+        時切 = 時::now() - 保留時 >= 保つ
+        ? 手順$# <= 保留後 && 投 == 0 && !時切 { <~ #0 }
+        頼 = 保留
+        保留 = ##_
+        _手順答(頼, 手順, 保留後, 投)
+        <~ #1
+    }
+
+    _報(種, 頼, 値) { <~ #(種: 種, 頼: 頼, 値: 値) }
+
+    // 頼みを一つ、長くて 待 ms まで待って受ける。自分で答えられる
+    // ものは答え、采配に要る報せだけを返す。
+    //   種 ""  何も無い   "席" 客が着いた   "手" 手が届いた   "終" 終局の照合
+    //
+    // EN: Take one request, waiting at most 待 ms. What can be answered
+    // here is; only what the match controller needs comes back.
+    //   種 ""  nothing   "席" the guest sat down   "手" a move
+    //      "終" the comparison at the end
+    受付(待, 手順, 投) {
+        知らせる(手順, 投)
+        頼 = 網::次(名札, 待)
+        ? 頼 == ##_ { <~ _報("", ##_, ##_) }
+        ? 頼$! { <~ _報("", ##_, ##_) }
+
+        鍵 = ""
+        ? 頼.headers$? "x-key" { 鍵 = 頼.headers["x-key"] }
+        本文 = 頼.body
+        ? 本文$! { 本文 = "" }
+        道 = 頼.method " " 頼.path
+        ? 道 == "POST /join" { <~ _着席(頼, 鍵, 本文) }
+
+        ? 席鍵 == "" || 鍵 <> 席鍵 {
+            断る(頼, 403, "key")
+            <~ _報("", ##_, ##_)
+        }
+        聞時 = 時::now()
+
+        ?? 道 {
+            "GET /moves" => {
+                後 = 0
+                ? 頼.query$? "after" { 後 = #|頼.query["after"]| }
+                ? !約::整数か(後) || 後 < 0 {
+                    断る(頼, 400, "after")
+                    <~ _報("", ##_, ##_)
+                }
+                // 新しく訊いてきたなら、前の頼みはもう待たれていない。
+                // EN: A new question means the old one is no longer awaited.
+                ? 保留 <> ##_ { _手順答(保留, 手順, 保留後, 投) }
+                保留 = 頼
+                保留後 = 後
+                保留時 = 時::now()
+                知らせる(手順, 投)
+                <~ _報("", ##_, ##_)
+            }
+            "POST /move" => {
+                値 = 約::読む(本文, ["number", "point", "ms"])
+                ? 値 == ##_ { 断る(頼, 400, "body") } _ { <~ _報("手", 頼, 値) }
+            }
+            "POST /end" => {
+                値 = 約::読む(本文, ["moves", "board"])
+                ? 値 == ##_ { 断る(頼, 400, "body") } _ { <~ _報("終", 頼, 値) }
+            }
+            _ => { 断る(頼, 404, "path") }
+        }
+        <~ _報("", ##_, ##_)
+    }
+
+    _着席(頼, 鍵, 本文) {
+        値 = 約::読む(本文, ["protocol", "name", "engine"])
+        ? 値 == ##_ || 鍵$# < 16 {
+            断る(頼, 400, "body")
+            <~ _報("", ##_, ##_)
+        }
+        ? 値.protocol <> 約.版 {
+            断る(頼, 426, "protocol")
+            <~ _報("", ##_, ##_)
+        }
+        // 同じ鍵なら、答えが途中で失われただけである。
+        // EN: The same key again: only the answer was lost on the way.
+        ? 席鍵 <> "" {
+            ? 鍵 == 席鍵 { _答(頼, 席札) } _ { 断る(頼, 409, "full") }
+            <~ _報("", ##_, ##_)
+        }
+        席鍵 = 鍵
+        聞時 = 時::now()
+        _答(頼, 席札)
+        <~ _報("席", ##_, #(name: 約::名を清める(値.name), engine: 約::版を読む(値.engine)))
+    }
+}

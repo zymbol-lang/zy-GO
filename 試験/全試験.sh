@@ -27,7 +27,7 @@ cd "$(dirname "$0")/.."
 
 fallo=0
 for motor in --tw --vm; do
-for suite in 試験/文字試験.zy 試験/言語検証.zy 試験/api試験.zy 試験/盤試験.zy 試験/計算試験.zy 試験/思考試験.zy 試験/描画試験.zy 試験/棋譜試験.zy; do
+for suite in 試験/文字試験.zy 試験/言語検証.zy 試験/api試験.zy 試験/盤試験.zy 試験/計算試験.zy 試験/思考試験.zy 試験/描画試験.zy 試験/棋譜試験.zy 試験/通信試験.zy; do
     echo "─── $motor $suite"
     salida=$(zymbol run "$motor" "$suite" 2>&1)
     estado=$?
@@ -39,6 +39,16 @@ for suite in 試験/文字試験.zy 試験/言語検証.zy 試験/api試験.zy �
     echo
 done
 done
+
+echo "─── 試験/通信対局試験.py"
+salida=$(python3 試験/通信対局試験.py 2>&1)
+estado=$?
+echo "$salida" | tail -1
+if [ "$estado" -ne 0 ]; then
+    echo "$salida"
+    fallo=1
+fi
+echo
 
 if [ "$fallo" -eq 0 ]; then
     echo "全試験 PASS"
