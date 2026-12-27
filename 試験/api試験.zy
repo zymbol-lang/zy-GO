@@ -69,7 +69,7 @@ _検(名, 実, 期) {
 
 取英 = 0
 コ英 = 0
-状英 = en::play(盤英, 路, en::index_of(路, 5, 5), en.BLACK, 取英, コ英)
+状英 = en::play(盤英<~, 路, en::index_of(路, 5, 5), en.BLACK, 取英<~, コ英<~)
 
 失敗 = 失敗 + _検("play/status",   状英, 状日)
 失敗 = 失敗 + _検("play/captures", 取英, 取日)
