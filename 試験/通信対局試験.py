@@ -53,7 +53,12 @@ def partida(m1, m2, lado, tmp):
     h = anfitrion(p, "--board", str(lado), "--name", "one", "--record", a, motor=m1)
     g = subprocess.run([ZY, "run", m2, "net.zy", "join", f"127.0.0.1:{p}", "--name", "two", "--text",
                         "--engine", "2", "--record", b], cwd=RAIZ, capture_output=True, text=True, timeout=100)
-    sal, _ = h.communicate(timeout=30)
+    try:
+        sal, _ = h.communicate(timeout=30)
+    except subprocess.TimeoutExpired:       # say what the guest did, or nobody can tell why
+        h.kill()
+        sal = h.communicate()[0]
+        print(f"  the host is still there 30 s after the guest left with {g.returncode}\n--- host\n{sal}\n--- guest\n{g.stdout}{g.stderr}")
     titulo = f"{m1[2:]} against {m2[2:]}, {lado}x{lado}"
     ok(f"{titulo}: both leave with 0", (h.returncode, g.returncode), (0, 0))
     ok(f"{titulo}: the boards match", ("the two boards match" in sal, "the two boards match" in g.stdout), (True, True))
@@ -106,6 +111,27 @@ def rechazos():
     ok("no escape reached the terminal", "\x1b" in sal, False)
 
 
+def abandono():
+    """A guest that says goodbye in mid-game: the host answers and leaves too."""
+    p = puerto()
+    h = anfitrion(p, "--colour", "white")
+
+    def pide(m, ruta, cuerpo):
+        c = http.client.HTTPConnection("127.0.0.1", p, timeout=30)
+        c.request(m, ruta, json.dumps(cuerpo), {"X-Key": "k" * 20})
+        r = c.getresponse()
+        t = json.loads(r.read())
+        c.close()
+        return r.status, t
+
+    pide("POST", "/join", {"protocol": 1, "name": "g", "engine": 1})
+    estado, fin = pide("POST", "/end", {"moves": 0, "board": "0" * 81})
+    ok("a guest leaves in mid-game, and is answered", (estado, fin["moves"]), (200, 0))
+    t = time.time()
+    sal, _ = h.communicate(timeout=30)
+    ok("and the host does not wait for it", (h.returncode, "connection was lost" in sal, time.time() - t < 10), (1, True, True))
+
+
 def persona():
     """A person at the guest's end, through a real terminal."""
     import fcntl, struct, termios
@@ -149,6 +175,8 @@ with tempfile.TemporaryDirectory() as tmp:
     partida("--vm", "--tw", 13, tmp)
 print()
 rechazos()
+print()
+abandono()
 print()
 persona()
 print()

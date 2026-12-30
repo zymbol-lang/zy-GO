@@ -372,3 +372,26 @@ esperando la entrada real.
 - **Editor:** tras recompilar, VS Code seguía mostrando el aviso falso de DG-07
   en `対局.zy`: los `zymbol-lsp` en marcha eran del 2026-09-14. Recargar la
   ventana.
+
+
+## DG-09 · El anfitrión seguía esperando a un invitado que ya se había ido
+
+- **Encontrado** el 2026-12-29: la suite `gonet` se quedó colgada una vez, en la
+  tercera partida (13×13), con `cargo test` corriendo al lado. El invitado había
+  terminado y el anfitrión seguía allí 30 s después.
+- **Causa:** cuando el invitado deja la partida a medias (una jugada rechazada,
+  una respuesta que no entiende), se despide con `POST /end`. El anfitrión sólo
+  contestaba a esa petición con la partida acabada. A medias la descartaba: el
+  invitado esperaba 10 s una respuesta que no llegaba, y el anfitrión seguía hasta
+  agotar los 120 s de silencio (una hora, si al otro lado juega una persona).
+- **Reproducido** con un invitado que se sienta y se despide: antes, sin respuesta
+  y con el anfitrión en pie a los 25 s; ahora contesta y sale en el momento.
+- **De paso:** `毫 = 時::now() - 始` podía ser negativo si el reloj del sistema se
+  retrasa durante una jugada, y el protocolo rechaza un tiempo negativo. Era una
+  de las formas de acabar a medias.
+- **Lo que no se sabe:** por qué se fue el invitado aquella vez. La suite no
+  enseñaba lo que él había dicho; ahora lo enseña si vuelve a pasar. Un invitado
+  que muere sin despedirse sigue costando los 120 s, a propósito: su motor puede
+  estar pensando.
+- **Estado:** **corregido**, con la reserva anterior. Lo sujeta `abandono()` en
+  `試験/通信対局試験.py`.

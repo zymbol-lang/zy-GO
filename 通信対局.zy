@@ -410,6 +410,10 @@
                     況 = 局.状況
                     点 = 局::版着手選択(選.版, 局.局面, 路, 自色, 選.級, 況[6], 況[5], 況[2])
                     毫 = 時::now() - 始
+                    // 時計は戻されることがある。負の時間は約束に合わない。
+                    // EN: A clock may be set back, and the protocol takes no
+                    // negative time.
+                    ? 毫 < 0 { 毫 = 0 }
                 }
                 ? 点 >= 0 {
                     判 = _載せる(設定, 名, 局<~, 控<~, 点, 毫, 選.文字)
@@ -457,6 +461,16 @@
     // EN: What the host was told. A move reaches the board only through
     // its number, its type and the rules.
     _報を捌く(報, 設定, 名, 局<~, 控<~, 敵色, 文字) {
+        // 照合を頼むのは、もう打たない客である。席主が最後の手を置いた
+        // 直後なら終局の照合で、途中なら客が先に席を立ったのである。
+        // EN: A guest that asks to compare will play no more. Just after the
+        // host's last move it is the comparison at the end; in mid-game, the
+        // guest has left.
+        ? 報.種 == "終" {
+            ? 局.投 == 0 && !規則::終局(局.状況[7]) { 局.訳$~ "通信.切断" }
+            _照合する(報, 局<~)
+            <~
+        }
         ? 報.種 <> "手" { <~ }
         値 = 報.値
         総 = 局.手順$#
@@ -522,19 +536,27 @@
             ? 答.符 == 200 { 局.照合$~ _比べる(自手, 自盤, 答.値) }
             <~
         }
-        ? 局.訳 <> "" { <~ }
+        ? 局.訳 <> "" || 局.照合 <> "通信.未照合" { <~ }
         始 = 時::now()
         @ 時::now() - 始 < 15000 {
             報 = 席主::受付(200, 局.手順, 局.投)
             ? 報.種 == "終" {
-                局.照合$~ _比べる(自手, 自盤, 報.値)
-                席主::照合に答える(報.頼, #(moves: 自手, board: 自盤))
+                _照合する(報, 局<~)
                 <~
             }
             // 最後の手の答えが失われていれば、客はもう一度送ってくる。
             // EN: If the last move's answer was lost, it comes again.
             ? 報.種 == "手" { 席主::認める(報.頼) }
         }
+    }
+
+    // 客の盤と比べ、こちらの盤を答える。
+    // EN: Compare with the guest's board, and answer with this one.
+    _照合する(報, 局<~) {
+        自手 = 局.手順$#
+        自盤 = 約::盤字(局.局面)
+        局.照合$~ _比べる(自手, 自盤, 報.値)
+        席主::照合に答える(報.頼, #(moves: 自手, board: 自盤))
     }
 
     _比べる(自手, 自盤, 値) {
